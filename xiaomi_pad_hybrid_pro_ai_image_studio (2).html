@@ -43,24 +43,35 @@ function gen(){
  'https://image.pollinations.ai/prompt/',
  'https://image.pollinations.ai/prompt/'
  ];
- let variants=[];
- if(model==='turbo') variants=['?seed='+seed,'?seed='+(seed+1),'?seed='+(seed+2)];
- if(model==='flux1d') variants=['?model=flux&seed='+seed,'?model=flux&seed='+(seed+1),'?model=flux&seed='+(seed+2)];
- if(model==='ltx23') variants=['?width=1280&height=720&seed='+seed,'?width=1024&height=576&seed='+(seed+1),'?width=896&height=512&seed='+(seed+2)];
- let tries=[];
- for(let b of bases){for(let v of variants){tries.push(b+finalPrompt+v+'&nocache='+(Math.random()));}}
- let i=0;
- box.innerHTML='Generating...';
- function next(){
-   if(i>=tries.length){box.innerHTML='Server busy. Wait 10 sec and retry.';busy=false;return;}
-   const img=new Image();
-   let finished=false;
-   const timer=setTimeout(()=>{if(!finished){img.src='';i++;next();}},12000);
-   img.onload=()=>{finished=true;clearTimeout(timer);box.innerHTML='';box.appendChild(img);busy=false;};
-   img.onerror=()=>{finished=true;clearTimeout(timer);i++;next();};
-   img.src=tries[i];
- }
- next();
+ let variant = '';
+ if(model==='turbo') variant = '?seed='+seed;
+ if(model==='flux1d') variant = '?model=flux&seed='+seed;
+ if(model==='ltx23') variant = '?width=1024&height=576&seed='+seed;
+ 
+ const finalUrl = bases[0] + finalPrompt + variant + '&nocache=' + Math.random();
+ 
+ box.innerHTML = 'Generating (be patient)...';
+ const img = new Image();
+ const timer = setTimeout(() => { 
+   if(!img.complete) {
+     img.src = '';
+     box.innerHTML = 'Server busy. Wait 10 sec and retry.'; 
+     busy = false; 
+   }
+ }, 45000); // 45 Sekunden Zeit für komplexe Prompts
+
+ img.onload = () => { 
+   clearTimeout(timer); 
+   box.innerHTML = ''; 
+   box.appendChild(img); 
+   busy = false; 
+ };
+ img.onerror = () => { 
+   clearTimeout(timer); 
+   box.innerHTML = 'Generation failed. Maybe the prompt was too long?'; 
+   busy = false; 
+ };
+ img.src = finalUrl;
 }
 </script>
 </body>
