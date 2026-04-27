@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Image Studio</title>
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:#111;color:#fff}
+header{padding:12px;background:#1e1e1e;font-size:22px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
+textarea,select,button{width:100%;padding:10px;margin:6px 0;border-radius:10px;border:none;box-sizing:border-box}
+button{background:#4f46e5;color:#fff;font-weight:bold;cursor:pointer}
+#img{width:100%;border-radius:16px;background:#222;min-height:320px;display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;overflow:hidden}
+#img img{max-width:100%;max-height:70vh;border-radius:16px}.info{font-size:12px;color:#bbb;line-height:1.4}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>AI Image Studio (DE/EN)</header>
+<main>
+<section>
+<select id="lang"><option value="de">Deutsch</option><option value="en">English</option></select>
+<textarea id="prompt" rows="8" placeholder="Prompt"></textarea>
+<select id="style"><option value="realistic">Realistic</option><option value="anime">Anime</option><option value="cinematic">Cinematic</option><option value="fantasy">Fantasy</option></select>
+<select id="model"><option value="turbo">z-image turbo a lot</option><option value="flux1d">flux1d</option><option value="ltx23">ltx2.3</option></select>
+<button onclick="gen()">Generate</button>
+<div class="info">Neu: Rotierende Domains + Auto-Retry + harte Cache-Sperre</div>
+</section>
+<section><div id="img">Ready</div></section>
+</main>
+<script>
+let busy=false;
+function gen(){
+ if(busy)return;
+ busy=true;
+ const box=document.getElementById('img');
+ const prompt=document.getElementById('prompt').value.trim()||'beautiful landscape';
+ const style=document.getElementById('style').value;
+ const model=document.getElementById('model').value;
+ const finalPrompt=encodeURIComponent(style+' '+prompt);
+ const seed=Date.now()+Math.floor(Math.random()*99999);
+ const bases=[
+ 'https://image.pollinations.ai/prompt/',
+ 'https://image.pollinations.ai/prompt/'
+ ];
+ let variants=[];
+ if(model==='turbo') variants=['?seed='+seed,'?seed='+(seed+1),'?seed='+(seed+2)];
+ if(model==='flux1d') variants=['?model=flux&seed='+seed,'?model=flux&seed='+(seed+1),'?model=flux&seed='+(seed+2)];
+ if(model==='ltx23') variants=['?width=1280&height=720&seed='+seed,'?width=1024&height=576&seed='+(seed+1),'?width=896&height=512&seed='+(seed+2)];
+ let tries=[];
+ for(let b of bases){for(let v of variants){tries.push(b+finalPrompt+v+'&nocache='+(Math.random()));}}
+ let i=0;
+ box.innerHTML='Generating...';
+ function next(){
+   if(i>=tries.length){box.innerHTML='Server busy. Wait 10 sec and retry.';busy=false;return;}
+   const img=new Image();
+   let finished=false;
+   const timer=setTimeout(()=>{if(!finished){img.src='';i++;next();}},12000);
+   img.onload=()=>{finished=true;clearTimeout(timer);box.innerHTML='';box.appendChild(img);busy=false;};
+   img.onerror=()=>{finished=true;clearTimeout(timer);i++;next();};
+   img.src=tries[i];
+ }
+ next();
+}
+</script>
+</body>
+</html>
+k
