@@ -39,9 +39,9 @@ function gen(){
  const model=document.getElementById('model').value;
  const finalPrompt=encodeURIComponent(style+' '+prompt);
  const seed=Date.now()+Math.floor(Math.random()*99999);
- const bases=[
+ const bases = [
  'https://image.pollinations.ai/prompt/',
- 'https://image.pollinations.ai/prompt/'
+ 'https://text-to-image.pollinations.ai/prompt/'
  ];
  let variant = '';
  if(model==='turbo') variant = '?seed='+seed;
