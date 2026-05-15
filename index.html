@@ -5,64 +5,348 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Image Studio</title>
 <style>
-body{font-family:Arial,sans-serif;margin:0;background:#111;color:#fff}
-header{padding:12px;background:#1e1e1e;font-size:22px}
-main{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
-textarea,select,button{width:100%;padding:10px;margin:6px 0;border-radius:10px;border:none;box-sizing:border-box}
-button{background:#4f46e5;color:#fff;font-weight:bold;cursor:pointer}
-#img{width:100%;border-radius:16px;background:#222;min-height:320px;display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;overflow:hidden}
-#img img{max-width:100%;max-height:70vh;border-radius:16px}.info{font-size:12px;color:#bbb;line-height:1.4}
-@media(max-width:900px){main{grid-template-columns:1fr}}
+*{box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;margin:0;background:#111;color:#fff;min-height:100vh}
+header{padding:14px 20px;background:#1a1a2e;font-size:22px;font-weight:700;display:flex;align-items:center;gap:10px;border-bottom:1px solid #2a2a4a}
+header .logo{font-size:28px}
+main{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.4fr);gap:16px;padding:16px;max-width:1400px;margin:0 auto}
+
+/* Left panel */
+.panel{background:#1a1a2e;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.panel label{font-size:13px;font-weight:600;color:#a5b4fc;text-transform:uppercase;letter-spacing:.5px}
+textarea,select,input[type="number"]{width:100%;padding:11px 14px;border-radius:10px;border:1px solid #2a2a4a;background:#0f0f23;color:#fff;font-size:14px;transition:border-color .2s}
+textarea:focus,select:focus{outline:none;border-color:#6366f1}
+textarea{resize:vertical;line-height:1.5}
+select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%23a5b4fc' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+
+button.gen-btn{
+  padding:13px;border-radius:12px;border:none; 
+  background:linear-gradient(135deg,#6366f1,#8b5cf6);
+  color:#fff;font-weight:700;font-size:15px;cursor:pointer;
+  transition:transform .15s,box-shadow .15s;
+  letter-spacing:.3px
+}
+button.gen-btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(99,102,241,.4)}
+button.gen-btn:active{transform:translateY(0)}
+button.gen-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+
+button.dl-btn{
+  padding:11px;border-radius:12px;border:1px solid #22d3ee;
+  background:transparent;color:#22d3ee;font-weight:600;font-size:14px;
+  cursor:pointer;transition:background .2s,color .2s;display:none;margin-top:4px
+}
+button.dl-btn:hover{background:#22d3ee;color:#0f0f23}
+
+.info{font-size:11px;color:#6b7280;line-height:1.5;margin-top:4px}
+
+/* Right panel â€” image display */
+.img-panel{
+  background:#1a1a2e;border-radius:14px;padding:16px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:400px;position:relative;overflow:hidden
+}
+.img-panel img{max-width:100%;max-height:72vh;border-radius:12px;object-fit:contain}
+.img-panel .placeholder{color:#4b5563;font-size:15px;text-align:center;padding:20px}
+
+/* Spinner */
+.spinner-wrap{display:flex;flex-direction:column;align-items:center;gap:14px}
+.spinner{
+  width:48px;height:48px;border:4px solid #2a2a4a;border-top-color:#6366f1;
+  border-radius:50%;animation:spin .8s linear infinite
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner-text{font-size:13px;color:#9ca3af;animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.6}50%{opacity:1}}
+
+/* Status bar */
+.status-bar{
+  margin-top:8px;font-size:11px;color:#6b7280;text-align:center;
+  min-height:18px;transition:color .3s
+}
+.status-bar.error{color:#f87171}
+.status-bar.success{color:#34d399}
+
+/* Toast */
+.toast{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);
+  background:#1e1e3f;color:#a5b4fc;padding:10px 22px;border-radius:10px;
+  font-size:13px;opacity:0;transition:all .4s ease;pointer-events:none;
+  border:1px solid #6366f1;z-index:100
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media(max-width:900px){
+  main{grid-template-columns:1fr}
+  .img-panel{min-height:300px}
+}
 </style>
 </head>
 <body>
-<header>AI Image Studio (DE/EN)</header>
+
+<header>
+  <span class="logo">ğŸ¨</span>
+  <span>AI Image Studio</span>
+</header>
+
 <main>
-<section>
-<select id="lang"><option value="de">Deutsch</option><option value="en">English</option></select>
-<textarea id="prompt" rows="8" placeholder="Prompt"></textarea>
-<select id="style"><option value="realistic">Realistic</option><option value="anime">Anime</option><option value="cinematic">Cinematic</option><option value="fantasy">Fantasy</option></select>
-<select id="model"><option value="turbo">z-image turbo a lot</option><option value="flux1d">flux1d</option><option value="ltx23">ltx2.3</option></select>
-<button onclick="gen()">Generate</button>
-<div class="info">Neu: Rotierende Domains + Auto-Retry + harte Cache-Sperre</div>
-</section>
-<section><div id="img">Ready</div></section>
+  <!-- Controls -->
+  <section class="panel">
+    <label data-i18n="lang_label">Sprache</label>
+    <select id="lang" onchange="switchLang(this.value)">
+      <option value="de">Deutsch</option>
+      <option value="en">English</option>
+    </select>
+
+
+    <label data-i18n="prompt_label">Prompt</label>
+    <textarea id="prompt" rows="6" data-i18n-placeholder="prompt_ph" placeholder="Beschreibe dein Bildâ€¦"></textarea>
+
+    <div class="row">
+      <div>
+        <label data-i18n="style_label">Stil</label>
+        <select id="style">
+          <option value="realistic"    data-i18n-opt="style_realistic">Realistisch</option>
+          <option value="anime"        data-i18n-opt="style_anime">Anime</option>
+          <option value="cinematic"    data-i18n-opt="style_cinematic">Cinematic</option>
+          <option value="fantasy"      data-i18n-opt="style_fantasy">Fantasy</option>
+          <option value="watercolor"   data-i18n-opt="style_watercolow">Aquarell</option>
+          <option value="pixel art"    data-i18n-opt="style_pixel">Pixel Art</option>
+        </select>
+      </div>
+      <div>
+        <label data-i18n="model_label">Modell</label>
+        <select id="model">
+          <option value="flux">Flux</option>
+          <option value="turbo">Turbo</option>
+          <option value="flux-realism">Flux Realism</option>
+          <option value="flux-anime">Flux Anime</option>
+          <option value="flux-3d">Flux 3D</option>
+          <option value="any-dark">Any Dark</option>
+          <option value="flux-pro">Flux Pro</option>
+        </select>
+      </div>
+    </div>
+
+
+    <div class="row">
+      <div>
+        <label data-i18n="width_label">Breite</label>
+        <select id="w">
+          <option value="1024" selected>1024</option>
+          <option value="1280">1280</option>
+          <option value="768">768</option>
+          <option value="512">512</option>
+        </select>
+      </div>
+      <div>
+        <label data-i18n="height_label">HÃ¶he</label>
+        <select id="h">
+          <option value="1024" selected>1024</option>
+          <option value="1280">1280</option>
+          <option value="768">768</option>
+          <option value="576">576</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="gen-btn" id="genBtn" onclick="gen()" data-i18n="gen_btn">ğŸš€ Bild generieren</button>
+    <button class="dl-btn" id="dlBtn" onclick="download()" data-i18n="dl_btn">â¬‡ Bild herunterladen</button>
+
+    <div class="info" data-i18n="info_text">Kostenlose API von Pollinations.ai Â· Domain-Rotation Â· Kein Logo Â· Auto-Retry</div>
+  </section>
+
+  <!-- Image display -->
+  <section class="img-panel" id="imgBox">
+    <div class="placeholder" data-i18n="ready_text">Bereit â€” beschreibe dein Bild und klicke auf â€Generieren"</div>
+  </section>
 </main>
+
+<div class="status-bar" id="status"></div>
+<div class="toast" id="toast"></div>
+
 <script>
-let busy=false;
-function gen(){
- if(busy)return;
- busy=true;
- const box=document.getElementById('img');
- const prompt=document.getElementById('prompt').value.trim()||'beautiful landscape';
- const style=document.getElementById('style').value;
- const model=document.getElementById('model').value;
- const finalPrompt=encodeURIComponent(style+' '+prompt);
- const seed=Date.now()+Math.floor(Math.random()*99999);
- const bases=[
- 'https://image.pollinations.ai/prompt/',
- 'https://image.pollinations.ai/prompt/'
- ];
- let variants=[];
- if(model==='turbo') variants=['?seed='+seed,'?seed='+(seed+1),'?seed='+(seed+2)];
- if(model==='flux1d') variants=['?model=flux&seed='+seed,'?model=flux&seed='+(seed+1),'?model=flux&seed='+(seed+2)];
- if(model==='ltx23') variants=['?width=1280&height=720&seed='+seed,'?width=1024&height=576&seed='+(seed+1),'?width=896&height=512&seed='+(seed+2)];
- let tries=[];
- for(let b of bases){for(let v of variants){tries.push(b+finalPrompt+v+'&nocache='+(Math.random()));}}
- let i=0;
- box.innerHTML='Generating...';
- function next(){
-   if(i>=tries.length){box.innerHTML='Server busy. Wait 10 sec and retry.';busy=false;return;}
-   const img=new Image();
-   let finished=false;
-   const timer=setTimeout(()=>{if(!finished){img.src='';i++;next();}},12000);
-   img.onload=()=>{finished=true;clearTimeout(timer);box.innerHTML='';box.appendChild(img);busy=false;};
-   img.onerror=()=>{finished=true;clearTimeout(timer);i++;next();};
-   img.src=tries[i];
- }
- next();
+/* â”€â”€â”€ i18n â”€â”€â”€ */
+const i18n = {
+  de: {
+    lang_label: 'Sprache',
+    prompt_label: 'Prompt',
+    prompt_ph: 'Beschreibe dein Bildâ€¦',
+    style_label: 'Stil',
+    model_label: 'Modell',
+    width_label: 'Breite',
+    height_label: 'HÃ¶he',
+    gen_btn: 'ğŸš€ Bild generieren',
+    dl_btn: 'â¬‡ Bild herunterladen',
+    info_text: 'Kostenlose API von Pollinations.ai Â· Domain-Rotation Â· Kein Logo Â· Auto-Retry',
+    ready_text: 'Bereit â€” beschreibe dein Bild und klicke auf â€Generieren"',
+    generating: 'Wird generiertâ€¦ bitte Geduld',
+    retry: 'Versuche alternativen Serverâ€¦',
+    success: 'Fertig!',
+    error_timeout: 'Server Ã¼berlastet â€” bitte in 10 Sek. erneut versuchen.',
+    error_fail: 'Generierung fehlgeschlagen. Prompt kÃ¼rzen oder erneut versuchen.',
+    toast_dl: 'Download gestartet!',
+    style_realistic: 'Realistisch',
+    style_anime: 'Anime',
+    style_cinematic: 'Cinematic',
+    style_fantasy: 'Fantasy',
+    style_watercolor: 'Aquarell',
+    style_pixel: 'Pixel Art'
+  },
+  en: {
+    lang_label: 'Language',
+    prompt_label: 'Prompt',
+    prompt_ph: 'Describe your imageâ€¦',
+    style_label: 'Style',
+    model_label: 'Model',
+    width_label: 'Width',
+    height_label: 'Height',
+    gen_btn: 'ğŸš€ Generate Image',
+    dl_btn: 'â¬‡ Download Image',
+    info_text: 'Free API by Pollinations.ai Â· Domain rotation Â· No logo Â· Auto-retry't°(€€€É•…‘å}Ñ•áĞè€I•…‘äƒŠP‘•ÍÉ¥‰”å½ÕÈ¥µ…”…¹±¥¬€‰•¹•É…Ñ”ˆœ°(€€€•¹•É…Ñ¥¹œè€•¹•É…Ñ¥¹ŸŠ˜Á±•…Í”‰”Á…Ñ¥•¹Ğœ°(€€€É•ÑÉäè€QÉå¥¹œ…±Ñ•É¹…Ñ”Í•ÉÙ•ËŠ˜œ°(€€€ÍÕ•ÍÌè€½¹”„œ°(€€€•ÉÉ½É}Ñ¥µ•½ÕĞè€M•ÉÙ•È‰ÕÍäƒŠPÁ±•…Í”É•ÑÉä¥¸€ÄÀÍ•½¹‘Ì¸œ°(€€€•ÉÉ½É}™…¥°è€•¹•É…Ñ¥½¸™…¥±•¸QÉä„Í¡½ÉÑ•ÈÁÉ½µÁĞ½ÈÉ•ÑÉä¸œ°(€€€Ñ½…ÍÑ}‘°è€½İ¹±½…ÍÑ…ÉÑ•„œ°(€€€ÍÑå±•}É•…±¥ÍÑ¥Œè€I•…±¥ÍÑ¥Œœ°(€€€ÍÑå±•}…¹¥µ”è€¹¥µ”œ°(€€€ÍÑå±•}¥¹•µ…Ñ¥Œè€¥¹•µ…Ñ¥Œœ°(€€€ÍÑå±•}™…¹Ñ…Íäè€…¹Ñ…Íäœ°(€€€ÍÑå±•}İ…Ñ•É½±½Èè€]…Ñ•É½±½Èœ°(€€€ÍÑå±•}Á¥á•°è€A¥á•°ÉĞœ(€ô)ôì)±•Ğ±…¹œ€ô€‘”œì()™Õ¹Ñ¥½¸Ğ¡­•ä¤ìÉ•ÑÕÉ¸€¡¤Äá¹m±…¹t€˜˜¤Äá¹m±…¹um­•åt¤ñğ­•äìô()™Õ¹Ñ¥½¸Íİ¥Ñ¡1…¹œ¡°¤ì(€±…¹œ€ô°ì(€‘½Õµ•¹Ğ¹‘½Õµ•¹Ñ±•µ•¹Ğ¹±…¹œ€ô°ì(€‘½Õµ•¹Ğ¹ÅÕ•ÉåM•±•Ñ½É±° m‘…Ñ„µ¤Äá¹tœ¤¹™½É… ¡•°€ôøì(€€€•°¹Ñ•áÑ½¹Ñ•¹Ğ€ôĞ¡•°¹•ÑÑÑÉ¥‰ÕÑ” ‘…Ñ„µ¤Äá¸œ¤¤ì(€ô¤ì(€‘½Õµ•¹Ğ¹ÅÕ•ÉåM•±•Ñ½É±° m‘…Ñ„µ¤Äá¸µÁ±…•¡½±‘•Étœ¤¹™½É… ¡•°€ôøì(€€€•°¹Á±…•¡½±‘•È€ôĞ¡•°¹•ÑÑÑÉ¥‰ÕÑ” ‘…Ñ„µ¤Äá¸µÁ±…•¡½±‘•Èœ¤¤ì(€ô¤ì(€‘½Õµ•¹Ğ¹ÅÕ•ÉåM•±•Ñ½É±° m‘…Ñ„µ¤Äá¸µ½ÁÑtœ¤¹™½É… ¡•°€ôøì(€€€•°¹Ñ•áÑ½¹Ñ•¹Ğ€ôĞ¡•°¹•ÑÑÑÉ¥‰ÕÑ” ‘…Ñ„µ¤Äá¸µ½ÁĞœ¤¤ì(€ô¤ì(€€¼¼-••ÀÁ±…•¡½±‘•È¥¸¥µ…”‰½à¥˜¹¼¥µ…”¥ÌÍ¡½İ¸(€½¹ÍĞ‰½à€ô‘½Õµ•¹Ğ¹•Ñ±•µ•¹Ñ	å% ¥µ	½àœ¤ì(€½¹ÍĞÁ €ô‰½à¹ÅÕ•ÉåM•±•Ñ½È œ¹Á±…•¡½±‘•Èœ¤ì(€¥˜€¡Á ¤Á ¹Ñ•áÑ½¹Ñ•¹Ğ€ôĞ É•…‘å}Ñ•áĞœ¤ì)ô((¼¨ƒŠRŠRŠR ½µ…¥¸É½Ñ…Ñ¥½¸ƒŠRŠRŠR €¨¼)½¹ÍĞ‰…Í•Ì€ôl(€€¡ÑÑÁÌè¼½¥µ…”¹Á½±±¥¹…Ñ¥½¹Ì¹…¤½ÁÉ½µÁĞ¼œ°(€€¡ÑÑÁÌè¼½•¸¹Á½±±¥¹…Ñ¥½¹Ì¹…¤½¥µ…”¼œ)tì)±•Ğ±…ÍÑ	…Í•%‘à€ô€´Äì()™Õ¹Ñ¥½¸Á¥­	…Í” ¤ì(€€¼¼I½Õ¹µÉ½‰¥¸Í¼İ”¹•Ù•È¡¥ĞÑ¡”Í…µ”½¹”Ñİ¥”¥¸„É½Ü(€±…ÍÑ	…Í•%‘à€ô€¡±…ÍÑ	…Í•%‘à€¬€Ä¤€”‰…Í•Ì¹±•¹Ñ ì(€É•ÑÕÉ¸‰…Í•Ím±…ÍÑ	…Í•%‘átì)ô((¼¨ƒŠRŠRŠR7FFR)H)H)H
+‹Â›]\ŞHH˜[ÙNÂ›]\İ›Ø•\›H[Â‚š‹È8¥ 8¥ 8¥ İ]\È[\œÈ8¥ 8¥ 8¥ 
+‹Â™[˜İ[ÛˆÙ]İ]\Ê\ÙËÛÊHÂˆÛÛœİ[HØİ[Y[™Ù][[Y[RY
+	Üİ]\ÉÊNÂˆ[^ÛÛ[H\ÙÎÂˆ[˜Û\ÜÓ˜[YHH	Üİ]\ËX˜\‰È
+È
+ÛÈÈ	È	È
+ÈÛÈˆ	ÉÊNÂŸB‚™[˜İ[ÛˆÚİÕØ\İ
+\ÙÊHÂˆÛÛœİ[HØİ[Y[™Ù][[Y[RY
+	İØ\İ	ÊNÂˆ[^ÛÛ[H\ÙÎÂˆ[˜Û\ÜÓ\İ˜Y
+	ÜÚİÉÊNÂˆÙ][Y[İ]
+
+
+HOˆ[˜Û\ÜÓ\İœ™[[İ™J	ÜÚİÉÊKŒ
+NÂŸB‚‹Êˆ8¥ 8¥ 8¥  Build URL â”€â”€â”€ */
+function buildUrl(base) {
+  const prompt = document.getElementById('prompt').value.trim() || 'beautiful landscape';
+  const style  = document.getElementById('style').value;
+  const model  = document.getElementById('model').value;
+  const w      = document.getElementById('w').value;
+  const h      = document.getElementById('h').value;
+  const seed   = Date.now() + Math.floor(Math.random() * 99999);
+
+  const encodedPrompt = encodeURIComponent(style + ', ' + prompt);
+  const params = new URLSearchParams({
+    model: model,
+    width: w,
+    height: h,
+    seed: seed,
+    nologo: 'true',
+    enhance: 'false',
+    nocache: Math.random().toString(36).slice(2)
+  });
+  return base + encodedPrompt + '?' + params.toString();
+}
+
+/* â”€â”€â”€ Generate â”€â”€â”€ */
+function gen() {
+  if (busy) return;
+  busy = true;
+
+  const box   = document.getElementById('imgBox');
+  const btn   = document.getElementById('genBtn');
+  const dlBtn = document.getElementById('dlBtn');
+
+  btn.disabled = true;
+  dlBtn.style.display = 'none';
+  if (lastBlobUrl) { URL.revokeObjectURL(lastBlobUrl); lastBlobUrl = null; }
+
+  // Show spinner
+  box.innerHTML = `
+    <div class="spinner-wrap">
+      <div class="spinner"></div>
+      <div class="spinner-text">${t('generating')}</div>
+    </div>`;
+  setStatus(t('generating'));
+
+  tryLoad(0);
+}
+
+function tryLoad(attempt) {
+  const base = pickBase();
+  const url  = buildUrl/base);
+  const box  = document.getElementById('imgBox');
+
+  if (attempt > 0) {
+    setStatus(t('retry') + ` (${attempt + 1}/${bases.length + 1})`);
+    const st = box.querySelector('.spinner-text');
+    if (st) st.textContent = t('retry');
+  }
+
+  const img   = new Image();
+  img.crossOrigin = 'anonymous';
+
+  const timer = setTimeout(() => {
+    img.onload = img.onerror = null;
+    img.src = '';
+    if (attempt < bases.length - 1) {
+      tryLoad(attempt + 1);
+    } else {
+      fail(t('error_timeout'));
+    }
+  }, 50000);
+
+  img.onload = () => {
+    clearTimeout(timer);
+    box.innerHTML = '';
+    box.appendChild(img);
+    setStatus(t('success'), 'success');
+
+    // Enable download
+    try {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      c.toBlob(blob => {
+        if (blob) {
+          lastBlobUrl = URL.createObjectURL(blob);
+          document.getElementById('dlBtn').style.display = 'block';
+        }
+      }, 'image/png');
+    } catch(e) {
+      // CORS issue â€” fall back to direct link download
+      lastBlobUrl = img.src;
+      document.getElementById('dlBtn').style.display = 'block';
+    }
+
+    busy = false;
+    document.getElementById('genBtn').disabled = false;
+  };
+
+  img.onerror = () => {
+    clearTimeout(timer);
+    if (attempt < bases.length - 1) {
+      tryLoad(attempt + 1);
+    } else {
+      fail(t('error_fail'));
+    }
+  };
+
+  img.src = url;
+}
+
+function fail(msg) {
+  const box = document.getElementById('imgBox');
+  box.innerHTML = `<div class="placeholder" style="color:#f87171">${msg}</div>`;
+  setStatus(msg, 'error');
+  busy = false;
+  document.getElementById('genBtn').disabled = false;
+}
+
+/* â”€â”€â”€ Download â”€â”€â”€ */
+function download() {
+  if (!lastBlobUrl) return;
+  const a = document.createElement('a');
+  a.href = lastBlobUrl;
+  a.download = 'ai-image-' + Date.now() + '.png';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showToast(t('toast_dl'));
 }
 </script>
 </body>
 </html>
-k
